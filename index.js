@@ -10,7 +10,7 @@ class Main {
         this.canvas = document.querySelector('canvas');
         this.gridSize = { x: 512, y: 512 };
         this.gridCoord = { x: 0, y: 0 };
-        this.radius = 1;
+        this.radius = 100;
         this.mouseDown = false;
         this.mouseRight = false;
         this.selected = 1;

@@ -5,6 +5,7 @@
 #include "./include/ids.wgsl"
 #include "./include/random.wgsl"
 #include "./include/getset.wgsl"
+#include "./include/comparisons.wgsl"
 
 #include "./include/sandBehaviour.wgsl"
 #include "./include/waterBehaviour.wgsl"

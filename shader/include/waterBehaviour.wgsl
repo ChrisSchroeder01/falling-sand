@@ -1,32 +1,33 @@
-fn empty(x: u32, y: u32, width: u32, height: u32) -> bool {
-    return getter(x, y, width, height) == EMPTY && getter(x+1, y, width, height) == EMPTY && getter(x, y+1, width, height) == EMPTY && getter(x+1, y+1, width, height) == EMPTY;
-}
-
-// Goes around in the horizontal axis to find the closes 'slope' down
+// Goes around in the horizontal axis to find the closest 'slope' down
+// Also treats WATERR/WATERL as passable on the way
 fn closestWayDown(x: u32, y: u32, width: u32, height: u32) -> i32 {
     var canMoveLeft = true;
     var canMoveRight = true;
 
     for (var offset = 1u; offset < width; offset = offset + 1u) {
         let currentLIndex = (width + x - offset) % width;
-        if (canMoveLeft && getter(currentLIndex, y, width, height) == EMPTY) {
+        let leftCell = getter(currentLIndex, y, width, height);
+        let leftPassable = leftCell == EMPTY || leftCell == WATERR || leftCell == WATERL;
+
+        if (canMoveLeft && leftPassable) {
             if (getter(currentLIndex, y + 1u, width, height) == EMPTY) {
                 return -i32(currentLIndex);
             }
         }
-
-        if (canMoveLeft && getter(currentLIndex, y, width, height) != EMPTY) {
+        if (canMoveLeft && !leftPassable) {
             canMoveLeft = false;
         }
 
         let currentRIndex = (x + offset) % width;
-        if (canMoveRight && getter(currentRIndex, y, width, height) == EMPTY) {
+        let rightCell = getter(currentRIndex, y, width, height);
+        let rightPassable = rightCell == EMPTY || rightCell == WATERR || rightCell == WATERL;
+
+        if (canMoveRight && rightPassable) {
             if (getter(currentRIndex, y + 1u, width, height) == EMPTY) {
                 return i32(currentRIndex);
             }
         }
-
-        if (canMoveRight && getter(currentRIndex, y, width, height) != EMPTY) {
+        if (canMoveRight && !rightPassable) {
             canMoveRight = false;
         }
 
@@ -38,70 +39,142 @@ fn closestWayDown(x: u32, y: u32, width: u32, height: u32) -> i32 {
     return 0;
 }
 
-// The water rules
 fn waterBehaviour(x: u32, y: u32, width: u32, height: u32) {
-    // Retrieve cell states
-    let topLeft = getter(x, y, width, height);
-    let topRight = getter(x+1, y, width, height);
-    let bottomLeft = getter(x, y+1, width, height);
-    let bottomRight = getter(x+1, y+1, width, height);
 
-    // Rule 1: Water falling straight down
-    if (topLeft == WATER && bottomLeft == EMPTY) {
-        setter(x, y, width, height, EMPTY);
+    // -------------------------
+    // WATER: fall straight down
+    // -------------------------
+    if (
+           exactPattern(x, y, width, height, WATER,  ANY, EMPTY, ANY)
+        || exactPattern(x, y, width, height, WATERL, ANY, EMPTY, ANY)
+        || exactPattern(x, y, width, height, WATERR, ANY, EMPTY, ANY)
+    ) {
+        setter(x, y,   width, height, EMPTY);
         setter(x, y+1, width, height, WATER);
         return;
     }
 
-    if (topRight == WATER && bottomRight == EMPTY) {
-        setter(x+1, y, width, height, EMPTY);
+    if (
+           exactPattern(x, y, width, height, ANY, WATER,  ANY, EMPTY)
+        || exactPattern(x, y, width, height, ANY, WATERL, ANY, EMPTY)
+        || exactPattern(x, y, width, height, ANY, WATERR, ANY, EMPTY)
+    ) {
+        setter(x+1, y,   width, height, EMPTY);
         setter(x+1, y+1, width, height, WATER);
         return;
     }
 
-    // Rule 2: Water moves diagonally downwards when possible
-    if (topLeft == WATER && bottomLeft != EMPTY && bottomRight == EMPTY && topRight == EMPTY) {
-        setter(x, y, width, height, EMPTY);
+    // -------------------------
+    // WATER: diagonal down
+    // -------------------------
+    if (exactPattern(x, y, width, height, WATER, EMPTY, NON_EMPTY, EMPTY)) {
+        setter(x,   y,   width, height, EMPTY);
         setter(x+1, y+1, width, height, WATER);
         return;
     }
 
-    if (topRight == WATER && bottomRight != EMPTY && bottomLeft == EMPTY && topLeft == EMPTY) {
-        setter(x+1, y, width, height, EMPTY);
-        setter(x, y+1, width, height, WATER);
+    if (exactPattern(x, y, width, height, EMPTY, WATER, EMPTY, NON_EMPTY)) {
+        setter(x+1, y,   width, height, EMPTY);
+        setter(x,   y+1, width, height, WATER);
         return;
     }
 
-    // Rule 3: Search horizontally for the nearest empty space below
-    if (topLeft == WATER && topRight == EMPTY && bottomLeft != EMPTY && bottomRight != EMPTY) {
-        if(closestWayDown(x, y, width, height) > 0) {
-            setter(x, y, width, height, EMPTY);
-            setter(x+1, y, width, height, WATER);
+    // -------------------------
+    // WATER: search horizontally
+    // -------------------------
+    if (exactPattern(x, y, width, height, WATER, EMPTY, NON_EMPTY, NON_EMPTY)) {
+        if (closestWayDown(x, y, width, height) > 0) {
+            setter(x,   y, width, height, EMPTY);
+            setter(x+1, y, width, height, WATERR);
             return;
         }
     }
 
-    if (topLeft == EMPTY && topRight == WATER && bottomLeft != EMPTY && bottomRight != EMPTY) {
-        if(closestWayDown(x+1, y, width, height) < 0) {
+    if (exactPattern(x, y, width, height, EMPTY, WATER, NON_EMPTY, NON_EMPTY)) {
+        if (closestWayDown(x+1, y, width, height) < 0) {
             setter(x+1, y, width, height, EMPTY);
-            setter(x, y, width, height, WATER);
+            setter(x,   y, width, height, WATERL);
             return;
         }
     }
 
-    if (topLeft == EMPTY && topRight == EMPTY && bottomLeft == WATER && bottomRight == EMPTY) {
-        if(closestWayDown(x, y+1, width, height) > 0) {
-            setter(x, y+1, width, height, EMPTY);
+    if (exactPattern(x, y, width, height, EMPTY, EMPTY, WATER, EMPTY)) {
+        if (closestWayDown(x, y+1, width, height) > 0) {
+            setter(x,   y+1, width, height, EMPTY);
             setter(x+1, y+1, width, height, WATER);
             return;
         }
     }
 
-    if (topLeft == EMPTY && topRight == EMPTY && bottomLeft == EMPTY && bottomRight == WATER) {
-        if(closestWayDown(x+1, y+1, width, height) < 0) {
+    if (exactPattern(x, y, width, height, EMPTY, EMPTY, EMPTY, WATER)) {
+        if (closestWayDown(x+1, y+1, width, height) < 0) {
             setter(x+1, y+1, width, height, EMPTY);
-            setter(x, y+1, width, height, WATER);
+            setter(x,   y+1, width, height, WATER);
             return;
         }
+    }
+
+    // -------------------------
+    // WATERR: move right
+    // -------------------------
+    // Continue moving right if the path is clear
+    if (exactPattern(x, y, width, height, WATERR, EMPTY, NON_EMPTY, ANY)) {
+        setter(x,   y, width, height, EMPTY);
+        setter(x+1, y, width, height, WATERR);
+        return;
+    }
+
+    // Blocked right or floating with nothing below — revert to WATER
+    if (
+           exactPattern(x, y, width, height, WATERR, NON_EMPTY, ANY, ANY)
+        || exactPattern(x, y, width, height, WATERR, EMPTY,     EMPTY, EMPTY)
+    ) {
+        setter(x, y, width, height, WATER);
+        return;
+    }
+
+    // WATERR in bottom-left slot moving right along the floor
+    if (exactPattern(x, y, width, height, EMPTY, EMPTY, WATERR, EMPTY)) {
+        setter(x,   y+1, width, height, EMPTY);
+        setter(x+1, y+1, width, height, WATERR);
+        return;
+    }
+
+    // WATERR in bottom-left, blocked — revert
+    if (exactPattern(x, y, width, height, EMPTY, ANY, WATERR, NON_EMPTY)) {
+        setter(x, y+1, width, height, WATER);
+        return;
+    }
+
+    // -------------------------
+    // WATERL: move left
+    // -------------------------
+    // Continue moving left if the path is clear
+    if (exactPattern(x, y, width, height, EMPTY, WATERL, ANY, NON_EMPTY)) {
+        setter(x+1, y, width, height, EMPTY);
+        setter(x,   y, width, height, WATERL);
+        return;
+    }
+
+    // Blocked left or floating — revert to WATER
+    if (
+           exactPattern(x, y, width, height, NON_EMPTY, WATERL, ANY, ANY)
+        || exactPattern(x, y, width, height, EMPTY,     WATERL, EMPTY, EMPTY)
+    ) {
+        setter(x+1, y, width, height, WATER);
+        return;
+    }
+
+    // WATERL in bottom-right slot moving left along the floor
+    if (exactPattern(x, y, width, height, EMPTY, EMPTY, EMPTY, WATERL)) {
+        setter(x+1, y+1, width, height, EMPTY);
+        setter(x,   y+1, width, height, WATERL);
+        return;
+    }
+
+    // WATERL in bottom-right, blocked — revert
+    if (exactPattern(x, y, width, height, ANY, EMPTY, NON_EMPTY, WATERL)) {
+        setter(x+1, y+1, width, height, WATER);
+        return;
     }
 }
